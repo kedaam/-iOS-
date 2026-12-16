@@ -127,7 +127,14 @@ widget = {
     ctx.state.place = here.place?.city ?? here.place?.name ?? ""; ctx.state.err = ""; ctx.state.south = here.latitude < 0;   // the seasons turn round south of the equator
   },
   // The seconds run by themselves. A new picture every 5 minutes moves the sky on, and sets the clock's first hour and the new day right.
-  timeline(ctx) { const first = Math.floor(ctx.now / 300000) * 300000 + 300000; return Array.from({ length: 12 }, (_, i) => ({ at: first + i * 300000, state: {} })); },
+  // A new picture at each full hour and 10 minutes after it, for the next 5 to 24 hours, as many as the memory of the size allows: the hour's digits are fixed text, and so is the 0 before a single minute.
+  // So the clock stays right when iOS does not load the widget anew for hours, as at night. A zone that is 30 or 45 minutes off counts in.
+  timeline(ctx) {
+    const LATER = { small: 48, medium: 32, large: 28, extraLarge: 10, extraWide: 20 };
+    const HOUR = 3600000, local = Number(formatOf("en-GB", { minute: "2-digit", timeZone: ctx.timeZone }).format(new Date(ctx.now))), shift = ((local - new Date(ctx.now).getUTCMinutes() + 60) % 60) * 60000;
+    const hour = Math.floor((ctx.now + shift) / HOUR) * HOUR - shift;
+    return Array.from({ length: 50 }, (_, i) => hour + Math.floor(i / 2) * HOUR + (i % 2) * 600000).filter(at => at > ctx.now).slice(0, LATER[ctx.family] || 12).map(at => ({ at, state: {} }));
+  },
   render(ctx) {
     const f = ctx.family, k = facts(ctx), W = ctx.width, H = ctx.height, xl = f === "extraLarge";
     const veil = k.veil;
@@ -166,7 +173,7 @@ widget = {
         HStack({ spacing: 3 }, T(cap(sayDay(x.day, LOCALE, { weekday: "short" })), 13, "regular", { color: SOFT, fixedSize: true }), x.d ? pic(x.d.code, true, 18) : null, T(partsOf(x.day).n, 13, "regular", { color: SOFT, fixedSize: true })),
         dayNight(x, 15)))));
     // The clock takes the whole top, as large as the width allows. Under it the place and the date at the left, the weather now at the right.
-    const head = VStack({ align: "leading", spacing: 0, maxWidth: "infinity" }, clock(64),
+    const head = VStack({ align: "leading", spacing: 0, maxWidth: "infinity" }, clock(60),
       HStack({ align: "top", spacing: 8, maxWidth: "infinity", ...up(2) }, VStack({ align: "leading", spacing: 0, ...LEFT }, T(k.place, 15, "medium", { minScale: 0.7, ...LEFT }),
         T(k.weekday + ", " + k.dateLong, 15, "regular", { minScale: 0.8, ...LEFT }), T(k.word + " · неделя " + k.wk, 15, "regular", { color: SOFT, ...LEFT })),
         glyph(48), VStack({ align: "trailing", spacing: 0 }, T(k.tempNow, 28, "light", { contentTransition: "numericText", fixedSize: true }), T(range, 13, "regular", { color: SOFT, fixedSize: true }))));
@@ -196,7 +203,7 @@ widget = {
     const feasts = daysFrom(first, last - first + 1).filter(holidayOf), next = daysFrom(k.today, 366).find(holidayOf);
     const feastLine = feasts.length ? feasts.filter((d, i) => holidayOf(d) !== holidayOf(feasts[i - 1])).map(d => partsOf(d).n + " — " + holidayOf(d)).join(" · ") : next ? "Праздник: " + sayDay(next, LOCALE, { day: "numeric", month: "short" }) + " — " + holidayOf(next) : "";
     const month = VStack({ spacing: 0, maxWidth: "infinity" }, line(mark("№", "regular"), daysFrom(start, 7).map(d => cell(cap(sayDay(d, LOCALE, { weekday: "short" })), "regular", { color: SOFT }))), daysFrom(0, weeks).map(i => week(start + 7 * i)), T(feastLine, 13, "regular", { color: FEAST, height: 16, lineLimit: 1, minScale: 0.8, ...LEFT }));
-    return root(VStack({ spacing: 0, maxWidth: "infinity", layoutPriority: 1 }, head), stats(up(4)), HStack({ spacing: 8, maxWidth: "infinity", ...up(4) }, sunLine({}), T(k.yearLine, 13, "regular", { color: SOFT, fixedSize: true })), dayLine(up(3)), days(5, up(4), 24), table(5, 6, up(2), 22), Spacer({ minLength: 0 }), month);
+    return root(VStack({ spacing: 0, maxWidth: "infinity", layoutPriority: 1 }, head), stats(up(4)), HStack({ spacing: 8, maxWidth: "infinity", ...up(4) }, sunLine({}), T(k.yearLine, 13, "regular", { color: SOFT, fixedSize: true })), dayLine(up(3)), Spacer({ minLength: 0 }), days(5, up(4), 24), Spacer({ minLength: 0 }), table(5, 6, up(2), 22), Spacer({ minLength: 0 }), month);
   },
   extraWide: ctx => widget.render(ctx),
   lockScreen: {
