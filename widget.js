@@ -136,8 +136,8 @@ widget = {
       VStack({ align: "leading", spacing: 0, padding: 20, ...FULL, frameAlign: "topLeading" }, kids));
     const time = (font, o = {}) => HStack({ spacing: 0, ...o }, T(k.hh, font, "bold", { monospacedDigit: true, accentable: true }), T(k.lead, font, "thin", { monospacedDigit: true }), Text({ date: k.base, style: "timer", font, weight: "thin", color: INK, monospacedDigit: true, lineLimit: 1, fixedSize: true, ...NARROW }));
     const moonPic = size => Image("https://raw.githubusercontent.com/kedaam/-iOS-/main/moon/" + (k.moonN + 1) + ".png", { mode: "fit", width: size, height: size, media: true, label: k.moonName, rotation: k.south ? 180 : 0 });
-    // The clock with the moon of today at its right, in each size.
-    const clock = (font, size, o = {}) => HStack({ align: "center", spacing: 0, maxWidth: "infinity", ...o }, time(font, { layoutPriority: 1 }), Spacer({ minLength: 2 }), moonPic(size));
+    // The clock with the moon of today at its right, in each size. The moon is as tall as the digits of the clock.
+    const clock = (font, o = {}, size = Math.round(font * 0.72)) => HStack({ align: "center", spacing: 0, maxWidth: "infinity", ...o }, time(font, { layoutPriority: 1 }), Spacer({ minLength: 2 }), moonPic(size));
     const glyph = size => (k.w ? pic(k.code, k.isDay, size, k.kind === "blizzard") : Icon("cloud", { font: size * 0.8, color: INK, label: "Погода" }));
     const today = k.rows(1)[0].d, range = today ? deg(today.hi) + " / " + deg(today.lo) : "—";
     const side = size => VStack({ align: "trailing", spacing: 0 }, glyph(size), T(k.tempNow, 28, "light", { contentTransition: "numericText", fixedSize: true }), T(range, 13, "regular", { color: SOFT, fixedSize: true }));
@@ -155,18 +155,18 @@ widget = {
       T(cap(sayDay(x.day, LOCALE, { weekday: "short", day: "numeric" })), 15, "regular", { width: 60, frameAlign: "leading" }),
       Icon(x.d ? iconOf(x.d.code, true) : "cloud", { font: 17, color: INK, width: 22, hidden: !x.d }),
       T(x.d ? word(x.d.code) : "—", 15, "regular", { color: SOFT, ...LEFT }), T(x.d ? deg(x.d.hi) + " / " + deg(x.d.lo) : "—", 15, "regular", { textAlign: "trailing", width: 96, frameAlign: "trailing" }))));
-    if (f === "small") return root(HStack({ spacing: 8, maxWidth: "infinity" }, T(k.place, 13, "medium", { minScale: 0.85, ...LEFT }), glyph(24)), clock(20, 22, up(6)),
+    if (f === "small") return root(HStack({ spacing: 8, maxWidth: "infinity" }, T(k.place, 13, "medium", { minScale: 0.85, ...LEFT }), glyph(24)), clock(20, up(6)),
       T(k.weekdayShort + ", " + k.dateShort + "\nНеделя " + k.wk, 13, "regular", { lineLimit: 2, lineGap: 3, textAlign: "leading", ...up(10), ...LEFT }), T(k.nowShort, 13, "regular", { color: SOFT, ...up(6), ...LEFT }));
     // Medium in 3 bands that fill the height: the clock with the date beside the weather now, the row of facts, the days.
     if (f === "medium") return root(HStack({ align: "top", spacing: 8, maxWidth: "infinity" },
-        VStack({ align: "leading", spacing: 0, ...LEFT }, clock(34, 28), T(k.weekdayShort + ", " + k.dateLong + " · неделя " + k.wk, 13, "regular", { minScale: 0.85, ...LEFT })),
+        VStack({ align: "leading", spacing: 0, ...LEFT }, clock(34), T(k.weekdayShort + ", " + k.dateLong + " · неделя " + k.wk, 13, "regular", { minScale: 0.85, ...LEFT })),
         glyph(40), VStack({ align: "trailing", spacing: 0 }, T(k.tempNow, 28, "light", { contentTransition: "numericText", fixedSize: true }), T(k.word, 13, "regular", { color: SOFT, fixedSize: true }))),
       stats(up(4)),
       HStack({ spacing: 0, maxWidth: "infinity", ...up(5) }, k.rows(5, 1).map(x => VStack({ spacing: 0, maxWidth: "infinity" },
         HStack({ spacing: 3 }, T(cap(sayDay(x.day, LOCALE, { weekday: "short" })), 13, "regular", { color: SOFT, fixedSize: true }), x.d ? pic(x.d.code, true, 18) : null, T(partsOf(x.day).n, 13, "regular", { color: SOFT, fixedSize: true })),
         dayNight(x, 15)))));
     // The clock takes the whole top, as large as the width allows. Under it the place and the date at the left, the weather now at the right.
-    const head = VStack({ align: "leading", spacing: 0, maxWidth: "infinity" }, clock(72, 22),
+    const head = VStack({ align: "leading", spacing: 0, maxWidth: "infinity" }, clock(64),
       HStack({ align: "top", spacing: 8, maxWidth: "infinity", ...up(2) }, VStack({ align: "leading", spacing: 0, ...LEFT }, T(k.place, 15, "medium", { minScale: 0.7, ...LEFT }),
         T(k.weekday + ", " + k.dateLong, 15, "regular", { minScale: 0.8, ...LEFT }), T(k.word + " · неделя " + k.wk, 15, "regular", { color: SOFT, ...LEFT })),
         glyph(48), VStack({ align: "trailing", spacing: 0 }, T(k.tempNow, 28, "light", { contentTransition: "numericText", fixedSize: true }), T(range, 13, "regular", { color: SOFT, fixedSize: true }))));
