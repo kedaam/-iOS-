@@ -1,0 +1,39 @@
+{
+ "skill": "c088a724.cedb4693",
+ "harness": "1.1",
+ "name": "Календарь и погода",
+ "prompt": "Виджет для экрана «Домой», который показывает время, день недели, дату, месяц, год, номер текущей недели по ISO, погоду текущую и на 5 дней. Как на картинке с погодными часами: город сверху, крупное тонкое время с секундами, небо на фоне, пять колонок прогноза с объёмными значками, ощущаемая температура, ветер, влажность, давление. По погоде на виджете эффекты дождя, снега, метели, ветра. Должен читаться и на прозрачном экране «Домой». Фон — свои картинки города и леса: по сезону (зима, весна, лето, осень) и по времени суток (утро, день, вечер, ночь). Значки погоды — свои.",
+ "look": {
+  "level": 3,
+  "style": "Weather sky",
+  "idea": "Time, date, ISO week and the weather, drawn on the sky",
+  "hero": "Thin clock digits on a sky, beside a 3D weather picture",
+  "archetype": "number",
+  "palette": "meaning: blue-gray sky in 4 blended tones by day, night and weather, white ink, 3D weather pictures in their own colors",
+  "type": "default"
+ },
+ "hosts": [
+  "api.open-meteo.com",
+  "raw.githubusercontent.com"
+ ],
+ "location": true,
+ "settings": [],
+ "connector": null,
+ "updates": [
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": "second"
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 5
+  },
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 15
+  }
+ ]
+}
