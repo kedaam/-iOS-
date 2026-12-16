@@ -17,6 +17,29 @@ const daysFrom = (first, n) => Array.from({ length: n }, (_, i) => first + i);  
 const weekNumber = day => { const thursday = day - (partsOf(day).weekday + 6) % 7 + 3; return 1 + Math.floor((thursday - dayAt(partsOf(thursday).year, 1, 1)) / 7); };   // ISO 8601
 const dayOfYear = day => day - dayAt(partsOf(day).year, 1, 1) + 1;
 const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;                                       // the same chance at each render
+// The moon (Meeus, Astronomical Algorithms, chapter 49: right to about 3 minutes). moonPhase(k) is the moment in ms of phase k: whole numbers are new moons, + 0.25 the first quarter, + 0.5 the full moon, + 0.75 the last quarter.
+const moonPhase = k => {
+  const T = k / 1236.85, E = 1 - 0.002516 * T, r = Math.PI / 180, q = Math.round((k % 1 + 1) % 1 * 4);
+  const M = (2.5534 + 29.1053567 * k) * r, A = (201.5643 + 385.81693528 * k + 0.0107582 * T * T) * r, F = (160.7108 + 390.67050284 * k - 0.0016118 * T * T) * r, O = (124.7746 - 1.56375588 * k) * r, s = Math.sin, c = Math.cos;
+  const fix = q % 2 === 0
+    ? (q ? -0.40614 : -0.4072) * s(A) + (q ? 0.17302 : 0.17241) * E * s(M) + (q ? 0.01614 : 0.01608) * s(2 * A) + (q ? 0.01043 : 0.01039) * s(2 * F) + (q ? 0.00734 : 0.00739) * E * s(A - M) - (q ? 0.00515 : 0.00514) * E * s(A + M) + (q ? 0.00209 : 0.00208) * E * E * s(2 * M)
+      - 0.00111 * s(A - 2 * F) - 0.00057 * s(A + 2 * F) + 0.00056 * E * s(2 * A + M) - 0.00042 * s(3 * A) + 0.00042 * E * s(M + 2 * F) + 0.00038 * E * s(M - 2 * F) - 0.00024 * E * s(2 * A - M) - 0.00017 * s(O)
+    : -0.62801 * s(A) + 0.17172 * E * s(M) - 0.01183 * E * s(A + M) + 0.00862 * s(2 * A) + 0.00804 * s(2 * F) + 0.00454 * E * s(A - M) + 0.00204 * E * E * s(2 * M) - 0.0018 * s(A - 2 * F) - 0.0007 * s(A + 2 * F) - 0.0004 * s(3 * A)
+      - 0.00034 * E * s(2 * A - M) + 0.00032 * E * s(M + 2 * F) + 0.00032 * E * s(M - 2 * F) - 0.00028 * E * E * s(A + 2 * M) + 0.00027 * E * s(2 * A + M) - 0.00017 * s(O)
+      + (q === 1 ? 1 : -1) * (0.00306 - 0.00038 * E * c(M) + 0.00026 * c(A));
+  return (2451550.09766 + 29.530588861 * k + 0.00015437 * T * T + fix - 2440587.5) * DAY - 70000;   // the tables give Terrestrial Time, which is about 70 s ahead of the clocks
+};
+const MOON_0 = 10962.76, MOON_MONTH = 29.530588861;   // the new moon of k = 0 (Jan 6 2000), in days since 1970, and the mean month in days: only to find the k near a moment
+const MOON_NAMES = ["New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous", "Full Moon", "Waning Gibbous", "Last Quarter", "Waning Crescent"];
+// The next n of the 4 main phases after now: [{ at: ms, name }]. For the date and the count: dayOf(at, zone), daysUntil(at, now, zone).
+const nextMoonPhases = (now, n = 4) => { let k = Math.floor((now / DAY - MOON_0) / MOON_MONTH * 4) / 4 - 0.5; while (moonPhase(k) <= now) k += 0.25; return Array.from({ length: n }, (_, i) => ({ at: moonPhase(k + i / 4), name: MOON_NAMES[Math.round(((k + i / 4) % 1 + 1) % 1 * 4) % 4 * 2] })); };
+// The moon at a moment. turn: 0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter. lit: the lit share, 0 to 1. waxing: the lit part grows. Seen from the northern half of the Earth it is then on the right. name: the name of a main phase only on the calendar day of that phase, in the zone.
+const moonAt = (now, zone) => {
+  const next = nextMoonPhases(now, 1)[0], q = MOON_NAMES.indexOf(next.name) / 2, k = Math.round((next.at / DAY - MOON_0) / MOON_MONTH * 4) / 4, before = moonPhase(k - 0.25);
+  const turn = (((q - 1 + (now - before) / (next.at - before)) / 4) % 1 + 1) % 1, today = dayOf(now, zone);
+  const name = dayOf(next.at, zone) === today ? next.name : dayOf(before, zone) === today ? MOON_NAMES[(q + 3) % 4 * 2] : MOON_NAMES[Math.floor(turn * 4) * 2 + 1];
+  return { turn, lit: (1 - Math.cos(turn * 2 * Math.PI)) / 2, waxing: turn < 0.5, name };
+};
 
 const P = (light, dark) => ({ light, dark });
 // The sky in 4 blended tones: top left, top right, bottom left, bottom right. White ink passes on each. In dark mode the day skies are deeper.
@@ -53,12 +76,15 @@ const effect = (kind, W, H, minute) => {
 };
 
 // All that the pictures say, from ctx alone.
+// The moon: the person's own 8 pictures, from the new moon (1) round to the waning crescent (8).
+const MOON_RU = ["Новолуние", "Молодая луна", "Первая четверть", "Растущая луна", "Полнолуние", "Убывающая луна", "Последняя четверть", "Старая луна"];
 const facts = ctx => {
   const s = ctx.state, w = s.w, zone = ctx.timeZone, today = dayOf(ctx.now, zone);
   const hms = formatOf("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: zone }).format(new Date(ctx.now)), hour = +hms.slice(0, 2), min = +hms.slice(3, 5), mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), nowMin = hour * 60 + min;
   const clock = t => t.replace(/^0/, ""), clean = t => t.replace(/\s*г\.$/, ""), tempOf = v => deg(v).replace("°", " °" + w.unit);
   const sun = w ? w.days.find(x => x.day === today) : null, hasSun = !!(sun && sun.rise && sun.set), rise = hasSun ? mins(sun.rise) : 420, set = hasSun ? mins(sun.set) : 1140;
   const isDay = nowMin >= rise && nowMin < set, code = w ? w.code : 2, none = ctx.loadError || s.err ? "Нет погоды" : "Ищу погоду", ms = w ? (w.wind === "м/с" ? w.windSpeed : w.windSpeed * 0.447) : 0;
+  const moonN = Math.round(moonAt(ctx.now, zone).turn * 8) % 8;
   const year = partsOf(today).year, month = (partsOf(today).month + (s.south ? 6 : 0) - 1) % 12 + 1, season = month === 12 || month <= 2 ? "winter" : month <= 5 ? "spring" : month <= 8 ? "summer" : "autumn";
   // Morning from 30 minutes before sunrise to 2 hours after it, evening from 30 minutes before sunset to 2 hours after it.
   const phase = nowMin >= rise - 30 && nowMin < rise + 120 ? "morning" : nowMin >= set - 30 && nowMin < set + 120 ? "evening" : isDay ? "day" : "night";
@@ -74,7 +100,7 @@ const facts = ctx => {
     feels: w ? tempOf(w.feels) : "—", wind: w ? Math.round(w.windSpeed) + " " + w.wind : "—", hum: w ? Math.round(w.hum) + "%" : "—",
     press: w && w.press != null ? (w.unit === "C" ? Math.round(w.press * 0.75006) + " мм" : Math.round(w.press) + " гПа") : "—",
     sunText: hasSun ? "Восход " + clock(sun.rise) + " · закат " + clock(sun.set) : "Восход и закат: нет данных", pop: sun && sun.pop != null ? "осадки " + Math.round(sun.pop) + "%" : "",
-    dayLine: (hasSun ? "Световой день " + Math.floor((set - rise) / 60) + " ч " + (set - rise) % 60 + " мин" : "Световой день: нет данных") + (sun && sun.uv != null ? " · УФ-индекс " + Math.round(sun.uv) : ""),
+    dayLine: (hasSun ? "Световой день " + Math.floor((set - rise) / 60) + " ч " + (set - rise) % 60 + " мин" : "Световой день: нет данных") + (sun && sun.uv != null ? " · УФ " + Math.round(sun.uv) : "") + " · " + MOON_RU[moonN].toLowerCase(), moonN, moonName: MOON_RU[moonN], south: !!s.south,
     yearLine: "День " + dayOfYear(today) + " из " + (dayAt(year + 1, 1, 1) - dayAt(year, 1, 1)),
     tomorrow: w ? w.days.find(x => x.day === today + 1) : null, rows: (n, from = 0) => daysFrom(today + from, n).map(day => ({ day, d: w ? w.days.find(x => x.day === day) : null })) };
 };
@@ -136,11 +162,13 @@ widget = {
         T(k.weekday + ", " + k.dateLong, 15, "regular", { minScale: 0.8, ...LEFT }), T(k.word + " · неделя " + k.wk, 15, "regular", { color: SOFT, ...LEFT })),
         glyph(48), VStack({ align: "trailing", spacing: 0 }, T(k.tempNow, 28, "light", { contentTransition: "numericText", fixedSize: true }), T(range, 13, "regular", { color: SOFT, fixedSize: true }))));
     const dayLine = o => T(k.dayLine, 13, "regular", { color: SOFT, minScale: 0.85, ...o, ...LEFT });
+    const moonPic = Image("https://raw.githubusercontent.com/kedaam/-iOS-/main/moon/" + (k.moonN + 1) + ".png", { mode: "fit", width: 34, height: 34, media: true, label: k.moonName, rotation: k.south ? 180 : 0 });
+    const sky = o => HStack({ align: "center", spacing: 8, maxWidth: "infinity", ...o }, VStack({ align: "leading", spacing: 0, ...LEFT }, sunLine({}), dayLine(up(6))), moonPic);
     const sunLine = o => T(k.sunText + (k.pop ? " · " + k.pop : ""), 13, "regular", { color: SOFT, minScale: 0.85, ...o, ...LEFT });
     if (f === "extraWide") return root(HStack({ align: "top", spacing: 32, maxWidth: "infinity" },
-      VStack({ align: "leading", spacing: 0, ...LEFT }, head, stats(up(12)), sunLine(up(8)), dayLine(up(6)), T(k.yearLine, 13, "regular", { color: SOFT, ...up(8), ...LEFT })),
+      VStack({ align: "leading", spacing: 0, ...LEFT }, head, stats(up(12)), sky(up(8)), T(k.yearLine, 13, "regular", { color: SOFT, ...up(8), ...LEFT })),
       VStack({ spacing: 0, ...LEFT }, days(5, {}), table(5, 6, up(24)))));
-    return root(head, stats(up(12)), sunLine(up(8)), dayLine(up(6)), days(5, up(14)), xl ? table(5, 6, up(28)) : null, xl ? T(k.yearLine, 13, "regular", { color: SOFT, ...up(20), ...LEFT }) : null);
+    return root(head, stats(up(12)), sky(up(8)), days(5, up(14)), xl ? table(5, 6, up(28)) : null, xl ? T(k.yearLine, 13, "regular", { color: SOFT, ...up(20), ...LEFT }) : null);
   },
   extraWide: ctx => widget.render(ctx),
   lockScreen: {
