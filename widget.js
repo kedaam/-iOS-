@@ -1,4 +1,4 @@
-// Weather sky: a sky by day, night and weather. The city, a live clock with seconds, the date and ISO week, a large 3D weather picture with the temperature, a row of facts with icons, and the days ahead in columns with 3D icons.
+// Weather sky: a sky by day, night and weather. The city, a live clock with seconds, the date and ISO week, a large 3D weather picture with the temperature, a row of facts with icons, and the days ahead in columns with 3D icons. Extra large also has the month's calendar with week numbers.
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" };
 const DAY = 86400000;
 const dayAt = (year, month, day) => Date.UTC(year, month - 1, day) / DAY;                                           // month: 1 to 12. dayAt(2026, 11, 31) is Dec 1
@@ -141,11 +141,13 @@ widget = {
       ? VStack({ align: "trailing", spacing: 0 }, T(x.d ? deg(x.d.hi) : "—", font, "bold", { fixedSize: true }), T(x.d ? deg(x.d.lo) : "—", 13, "light", { color: SOFT, fixedSize: true, offset: { x: 6, y: -2 } }))
       : HStack({ align: "bottom", spacing: 2 }, T(x.d ? deg(x.d.hi) : "—", font, "bold", { fixedSize: true }), T(x.d ? deg(x.d.lo) : "—", 13, "light", { color: SOFT, fixedSize: true, offset: { x: 0, y: 3 } })));
     // A day: the weekday at the left of its picture, the day of the month at the right, the high and the low under them.
-    const column = x => VStack({ spacing: 2, maxWidth: "infinity" }, HStack({ spacing: 3 }, T(cap(sayDay(x.day, LOCALE, { weekday: "short" })), 13, "regular", { color: SOFT, fixedSize: true }), ZStack({ width: 24, height: 34 }, x.d ? pic(x.d.code, true, 24) : null), T(partsOf(x.day).n, 13, "regular", { color: SOFT, fixedSize: true })), dayNight(x, 20));
-    const days = (n, o) => HStack({ align: "top", spacing: 0, maxWidth: "infinity", ...o }, k.rows(n, 1).map(column));   // from tomorrow: today stands beside the clock
-    const table = (n, from, o) => { const r = k.rows(n, from), col = (lines, p) => T(lines.join("\n"), 15, "regular", { lineLimit: n, lineGap: 12, ...p });
-      return HStack({ align: "top", spacing: 12, maxWidth: "infinity", ...o }, col(r.map(x => cap(sayDay(x.day, LOCALE, { weekday: "short", day: "numeric" }))), { width: 60, frameAlign: "leading" }),
-        col(r.map(x => (x.d ? word(x.d.code) : "—")), { color: SOFT, ...LEFT }), col(r.map(x => (x.d ? deg(x.d.hi) + " / " + deg(x.d.lo) : "—")), { textAlign: "trailing", width: 96, frameAlign: "trailing" })); };
+    const column = (x, h = 34) => VStack({ spacing: 2, maxWidth: "infinity" }, HStack({ spacing: 3 }, T(cap(sayDay(x.day, LOCALE, { weekday: "short" })), 13, "regular", { color: SOFT, fixedSize: true }), ZStack({ width: 24, height: h }, x.d ? pic(x.d.code, true, 24) : null), T(partsOf(x.day).n, 13, "regular", { color: SOFT, fixedSize: true })), dayNight(x, 20));
+    const days = (n, o, h) => HStack({ align: "top", spacing: 0, maxWidth: "infinity", ...o }, k.rows(n, 1).map(x => column(x, h)));   // from tomorrow: today stands beside the clock
+    // The later days as rows of one height: the date, the weather's icon, its word, the high and the low.
+    const table = (n, from, o, pitch = 36) => VStack({ spacing: 0, maxWidth: "infinity", ...o }, k.rows(n, from).map(x => HStack({ spacing: 8, height: pitch, maxWidth: "infinity" },
+      T(cap(sayDay(x.day, LOCALE, { weekday: "short", day: "numeric" })), 15, "regular", { width: 60, frameAlign: "leading" }),
+      Icon(x.d ? iconOf(x.d.code, true) : "cloud", { font: 17, color: INK, width: 22, hidden: !x.d }),
+      T(x.d ? word(x.d.code) : "—", 15, "regular", { color: SOFT, ...LEFT }), T(x.d ? deg(x.d.hi) + " / " + deg(x.d.lo) : "—", 15, "regular", { textAlign: "trailing", width: 96, frameAlign: "trailing" }))));
     if (f === "small") return root(HStack({ spacing: 8, maxWidth: "infinity" }, T(k.place, 13, "medium", { minScale: 0.85, ...LEFT }), glyph(24)), time(20, up(6)),
       T(k.weekdayShort + ", " + k.dateShort + "\nНеделя " + k.wk, 13, "regular", { lineLimit: 2, lineGap: 3, textAlign: "leading", ...up(10), ...LEFT }), T(k.nowShort, 13, "regular", { color: SOFT, ...up(6), ...LEFT }));
     // Medium in 3 bands that fill the height: the clock with the date beside the weather now, the row of facts, the days.
@@ -162,13 +164,26 @@ widget = {
         T(k.weekday + ", " + k.dateLong, 15, "regular", { minScale: 0.8, ...LEFT }), T(k.word + " · неделя " + k.wk, 15, "regular", { color: SOFT, ...LEFT })),
         glyph(48), VStack({ align: "trailing", spacing: 0 }, T(k.tempNow, 28, "light", { contentTransition: "numericText", fixedSize: true }), T(range, 13, "regular", { color: SOFT, fixedSize: true }))));
     const dayLine = o => T(k.dayLine, 13, "regular", { color: SOFT, minScale: 0.85, ...o, ...LEFT });
-    const moonPic = Image("https://raw.githubusercontent.com/kedaam/-iOS-/main/moon/" + (k.moonN + 1) + ".png", { mode: "fit", width: 34, height: 34, media: true, label: k.moonName, rotation: k.south ? 180 : 0 });
-    const sky = o => HStack({ align: "center", spacing: 8, maxWidth: "infinity", ...o }, VStack({ align: "leading", spacing: 0, ...LEFT }, sunLine({}), dayLine(up(6))), moonPic);
+    const moonPic = size => Image("https://raw.githubusercontent.com/kedaam/-iOS-/main/moon/" + (k.moonN + 1) + ".png", { mode: "fit", width: size, height: size, media: true, label: k.moonName, rotation: k.south ? 180 : 0 });
+    const sky = o => HStack({ align: "center", spacing: 8, maxWidth: "infinity", ...o }, VStack({ align: "leading", spacing: 0, ...LEFT }, sunLine({}), dayLine(up(6))), moonPic(34));
     const sunLine = o => T(k.sunText + (k.pop ? " · " + k.pop : ""), 13, "regular", { color: SOFT, minScale: 0.85, ...o, ...LEFT });
     if (f === "extraWide") return root(HStack({ align: "top", spacing: 32, maxWidth: "infinity" },
       VStack({ align: "leading", spacing: 0, ...LEFT }, head, stats(up(12)), sky(up(8)), T(k.yearLine, 13, "regular", { color: SOFT, ...up(8), ...LEFT })),
       VStack({ spacing: 0, ...LEFT }, days(5, {}), table(5, 6, up(24)))));
-    return root(head, stats(up(12)), sky(up(8)), days(5, up(14)), xl ? table(5, 6, up(28)) : null, xl ? T(k.yearLine, 13, "regular", { color: SOFT, ...up(20), ...LEFT }) : null);
+    if (!xl) return root(head, stats(up(12)), sky(up(8)), days(5, up(14)));
+    // Extra large only: at the bottom the month as a grid, Monday first, with the ISO week numbers in the first column, beside the later days.
+    // The lines stand closer than in large, the later days are a table as before, and the month's grid is the last block, at the very bottom, over the whole width.
+    // The grid shows only the weeks that the month has, in large digits, and stands at the very bottom. A month of 6 weeks gets a smaller face, so that it fits the same room.
+    const p = partsOf(k.today), first = dayAt(p.year, p.month, 1), last = dayAt(p.year, p.month + 1, 1) - 1, start = first - (partsOf(first).weekday + 6) % 7, thisWeek = k.today - (partsOf(k.today).weekday + 6) % 7;
+    const weeks = Math.ceil((last - start + 1) / 7), CF = weeks > 5 ? 15 : 17, RH = weeks > 5 ? 18 : 21, WK = 28, DARK = "#0B1524";
+    const cell = (s, weight, o = {}) => T(s, CF, weight, { maxWidth: "infinity", height: RH, textAlign: "center", ...o });
+    const mark = (s, weight, o = {}) => T(s, CF, weight, { color: SUN, width: WK, height: RH, textAlign: "leading", frameAlign: "leading", ...o });
+    const line = (wk, cells) => HStack({ spacing: 0, height: RH, maxWidth: "infinity" }, wk, cells);
+    const week = ws => line(mark(weekNumber(ws), ws === thisWeek ? "bold" : "regular"),
+      daysFrom(ws, 7).map(d => (d === k.today ? ZStack({ maxWidth: "infinity", height: RH }, Capsule({ fill: INK, width: RH + 6, height: RH }), T(partsOf(d).n, CF, "bold", { color: DARK }))
+        : cell(partsOf(d).n, "regular", { hidden: d < first || d > last }))));
+    const month = VStack({ spacing: 0, maxWidth: "infinity" }, line(mark("№", "regular"), daysFrom(start, 7).map(d => cell(cap(sayDay(d, LOCALE, { weekday: "short" })), "regular", { color: SOFT }))), daysFrom(0, weeks).map(i => week(start + 7 * i)));
+    return root(VStack({ spacing: 0, maxWidth: "infinity", layoutPriority: 1 }, head), stats(up(4)), HStack({ spacing: 8, maxWidth: "infinity", ...up(4) }, sunLine({}), T(k.yearLine, 13, "regular", { color: SOFT, fixedSize: true })), HStack({ spacing: 6, maxWidth: "infinity", ...up(3) }, dayLine({}), moonPic(16)), days(5, up(4), 24), table(5, 6, up(2), 22), Spacer({ minLength: 0 }), month);
   },
   extraWide: ctx => widget.render(ctx),
   lockScreen: {
