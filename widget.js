@@ -142,7 +142,7 @@ widget = {
     const root = (...kids) => ZStack({ fullBleed: true, padding: 0, containerBackground: { mesh: SKY[k.sky] }, tint: SUN, color: INK, ...FULL }, Image(k.photo, { mode: "fill", width: W, height: H }), Rectangle({ fill: { color: veil[0], opacity: veil[1] }, width: W, height: H }), effect(k.kind, W, H, k.minute),
       VStack({ align: "leading", spacing: 0, padding: 20, ...FULL, frameAlign: "topLeading" }, kids));
     const time = (font, o = {}) => HStack({ spacing: 0, ...o }, T(k.hh, font, "bold", { monospacedDigit: true, accentable: true }), T(k.lead, font, "thin", { monospacedDigit: true }), Text({ date: k.base, style: "timer", font, weight: "thin", color: INK, monospacedDigit: true, lineLimit: 1, fixedSize: true, ...NARROW }));
-    const moonPic = size => Image("https://raw.githubusercontent.com/kedaam/-iOS-/main/moon/" + (k.moonN + 1) + ".png", { mode: "fit", width: size, height: size, media: true, label: k.moonName, rotation: k.south ? 180 : 0 });
+    const moonPic = size => Image("https://raw.githubusercontent.com/kedaam/-iOS-/main/moon/" + (k.moonN + 1) + ".png", { mode: "fit", width: size, height: size, media: true, label: "Луна", ...(k.south ? { rotation: 180 } : {}) });   // the same props as the weather pictures, which load on the phone
     // The clock with the moon of today at its right, in each size. The moon is as tall as the digits of the clock.
     const clock = (font, o = {}, size = Math.round(font * 0.72)) => HStack({ align: "center", spacing: 0, maxWidth: "infinity", ...o }, time(font, { layoutPriority: 1 }), Spacer({ minLength: 2 }), moonPic(size));
     const glyph = size => (k.w ? pic(k.code, k.isDay, size, k.kind === "blizzard") : Icon("cloud", { font: size * 0.8, color: INK, label: "Погода" }));
