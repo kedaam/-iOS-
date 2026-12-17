@@ -143,10 +143,10 @@ widget = {
       VStack({ align: "leading", spacing: 0, padding: 20, ...FULL, frameAlign: "topLeading" }, kids));
     const time = (font, o = {}) => HStack({ spacing: 0, ...o }, T(k.hh, font, "bold", { monospacedDigit: true, accentable: true }), T(k.lead, font, "thin", { monospacedDigit: true }), Text({ date: k.base, style: "timer", font, weight: "thin", color: INK, monospacedDigit: true, lineLimit: 1, fixedSize: true, ...NARROW }));
     // The moon is drawn here, not loaded: the person's moon pictures did not load on the phone. A dark disc, and over it the lit part: half the disc and an elliptic edge.
-    const moonPic = size => { const c = Math.cos(2 * Math.PI * k.moonTurn), wax = k.moonTurn < 0.5, e = r3((wax ? c : -c) * 0.5), K = 0.552, x = v => r3(0.5 + v);
-      const lit = wax ? [["M", 0.5, 0], ["A", 0.5, 0.5, 0.5, -90, 90], ["C", x(e * K), 1, x(e), x(0.5 * K), x(e), 0.5], ["C", x(e), x(-0.5 * K), x(e * K), 0, 0.5, 0], ["Z"]]
-        : [["M", 0.5, 1], ["A", 0.5, 0.5, 0.5, 90, 270], ["C", x(e * K), 0, x(e), x(-0.5 * K), x(e), 0.5], ["C", x(e), x(0.5 * K), x(e * K), 1, 0.5, 1], ["Z"]];
-      return ZStack({ width: size, height: size, label: "Луна", ...(k.south ? { rotation: 180 } : {}) }, Circle({ fill: "#FFFFFF38", width: size, height: size }), Path({ d: lit, fill: "#F2EAD3", width: size, height: size })); };
+    const litPath = turn => { const c = Math.cos(2 * Math.PI * turn), wax = turn < 0.5, e = r3((wax ? c : -c) * 0.5), K = 0.552, x = v => r3(0.5 + v);
+      return wax ? [["M", 0.5, 0], ["A", 0.5, 0.5, 0.5, -90, 90], ["C", x(e * K), 1, x(e), x(0.5 * K), x(e), 0.5], ["C", x(e), x(-0.5 * K), x(e * K), 0, 0.5, 0], ["Z"]]
+        : [["M", 0.5, 1], ["A", 0.5, 0.5, 0.5, 90, 270], ["C", x(e * K), 0, x(e), x(-0.5 * K), x(e), 0.5], ["C", x(e), x(0.5 * K), x(e * K), 1, 0.5, 1], ["Z"]]; };
+    const moonPic = size => ZStack({ width: size, height: size, label: "Луна", ...(k.south ? { rotation: 180 } : {}) }, Circle({ fill: "#FFFFFF38", width: size, height: size }), Path({ d: litPath(k.moonTurn), fill: "#F2EAD3", width: size, height: size }));
     // The clock with the moon of today at its right, in each size. The moon is as tall as the digits of the clock.
     const clock = (font, o = {}, size = Math.round(font * 0.72)) => HStack({ align: "center", spacing: 0, maxWidth: "infinity", ...o }, time(font, { layoutPriority: 1 }), Spacer({ minLength: 2 }), moonPic(size));
     const glyph = size => (k.w ? pic(k.code, k.isDay, size, k.kind === "blizzard") : Icon("cloud", { font: size * 0.8, color: INK, label: "Погода" }));
@@ -192,10 +192,11 @@ widget = {
     // The grid shows only the weeks that the month has, in large digits, and stands at the very bottom. A month of 6 weeks gets a smaller face, so that it fits the same room.
     const p = partsOf(k.today), first = dayAt(p.year, p.month, 1), last = dayAt(p.year, p.month + 1, 1) - 1, start = first - (partsOf(first).weekday + 6) % 7, thisWeek = k.today - (partsOf(k.today).weekday + 6) % 7;
     const weeks = Math.ceil((last - start + 1) / 7), CF = weeks > 5 ? 13 : 15, RH = weeks > 5 ? 15 : 18, WK = 28, DARK = "#0B1524";
-    // The 4 main phases of the moon that fall in the month, as a small mark at the upper right of their day: a ring, a right half, a disc, a left half.
-    const phases = {}; nextMoonPhases((first - 1) * DAY, 6).forEach(m => { phases[dayOf(m.at, ctx.timeZone)] = MOON_NAMES.indexOf(m.name) / 2; });
-    const moonDot = q => ZStack({ width: 7, height: 7, offset: { x: 15, y: -4 }, rotation: k.south ? 180 : 0, label: MOON_RU[q * 2] },
-      q === 0 ? Circle({ stroke: INK, lineWidth: 1, width: 6, height: 6 }) : q === 2 ? Circle({ fill: INK, width: 7, height: 7 }) : [Circle({ fill: "#FFFFFF40", width: 7, height: 7 }), Path({ d: [["M", 0.5, 0], ["A", 0.5, 0.5, 0.5, q === 1 ? -90 : 90, q === 1 ? 90 : 270], ["Z"]], fill: INK, width: 7, height: 7 })]);
+    // All 8 phases of the moon that fall in the month, as a small mark at the upper right of their day: a ring for the new moon, a disc for the full one, else the lit part.
+    const phases = {}; nextMoonPhases((first - 1) * DAY, 6).forEach(m => { phases[dayOf(m.at, ctx.timeZone)] = MOON_NAMES.indexOf(m.name); });
+    daysFrom(first, last - first + 1).forEach(d => { const a = moonAt(d * DAY, ctx.timeZone).turn, b = moonAt((d + 1) * DAY, ctx.timeZone).turn; [1, 3, 5, 7].forEach(j => { if (a < j / 8 && b >= j / 8 && phases[d] == null) phases[d] = j; }); });
+    const moonDot = n => ZStack({ width: 8, height: 8, offset: { x: 15, y: -4 }, ...(k.south ? { rotation: 180 } : {}), label: MOON_RU[n] },
+      n === 0 ? Circle({ stroke: INK, lineWidth: 1, width: 7, height: 7 }) : n === 4 ? Circle({ fill: INK, width: 8, height: 8 }) : [Circle({ fill: "#FFFFFF40", width: 8, height: 8 }), Path({ d: litPath(n / 8), fill: INK, width: 8, height: 8 })]);
     const cell = (s, weight, o = {}) => T(s, CF, weight, { maxWidth: "infinity", height: RH, textAlign: "center", ...o });
     const mark = (s, weight, o = {}) => T(s, CF, weight, { color: SUN, width: WK, height: RH, textAlign: "leading", frameAlign: "leading", ...o });
     const line = (wk, cells) => HStack({ spacing: 0, height: RH, maxWidth: "infinity" }, wk, cells);
